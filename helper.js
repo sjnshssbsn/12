@@ -1,68 +1,113 @@
-const avatarWrapper = document.getElementById("avatar-wrapper");
-const avatar = document.getElementById("avatar");
+const avatarCanvas = document.getElementById("avatar");
+const avatarCanvasContext = avatarCanvas.getContext("2d");
 const root = document.documentElement;
 
-let pastProgress = 0;
-let ticking = false;
+const paralaxSpeeds = [0.65, 0.4, 0.25, 0.1];
 
-const parallaxSpeeds = [0.65, 0.35, 0.1];
+const avatarAnimationSheet = loadImage("images/avatar.png");
+const animations =
+{
+    idle: { row: 0, frames: 8, fps: 4 , scale: 1   },
+    walk: { row: 1, frames: 7, fps: 10, scale: 1.075 },
+    run:  { row: 2, frames: 7, fps: 14, scale: 1.2 },
+};
 
-function updateScene() {
-  const positionX = window.scrollX;
-  const screenWidth = root.scrollWidth - window.innerWidth;
-  const maxWidth = window.innerWidth - avatarWrapper.offsetWidth;
-  const progress = screenWidth > 0 ? (positionX / screenWidth) * maxWidth : 0;
+var pastProgress = 0;
+var currentAnimationTag = "idle";
 
-  if (progress < pastProgress) {
-    avatar.classList.remove("face-right");
-  } else if (progress > pastProgress) {
-    avatar.classList.add("face-right");
-  }
+document.addEventListener("scroll", (event) =>
+{
+    var positionX   = window.scrollX;
+    var screenWidth = root.scrollWidth - window.innerWidth;
+    var maxWidth    = window.innerWidth - avatarCanvas.offsetWidth;
+    var progress    = (positionX / screenWidth) * maxWidth;
 
-  const layerPositions = parallaxSpeeds
-    .map((speed) => `${-positionX * speed}px`)
-    .join(", ");
+    if (progress < pastProgress)
+        avatarCanvas.classList.add("face-right");
+    else if (progress > pastProgress)
+        avatarCanvas.classList.remove("face-right");
 
-  document.body.style.backgroundPositionX = layerPositions;
-  avatarWrapper.style.transform = `translate3d(${progress}px, 0, 0)`;
+    var layerPositions = "";
+    for (var i = 0; i < paralaxSpeeds.length; i++)
+    {
+        if (i > 0)
+            layerPositions += ", ";
 
-  pastProgress = progress;
-  ticking = false;
-}
-
-window.addEventListener(
-  "scroll",
-  () => {
-    if (!ticking) {
-      window.requestAnimationFrame(updateScene);
-      ticking = true;
+        layerPositions += (-positionX * paralaxSpeeds[i]) + "px";
     }
-  },
-  { passive: true }
-);
 
-window.addEventListener(
-  "wheel",
-  (event) => {
-    if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-      window.scrollBy({
-        left: event.deltaY,
-        behavior: "auto",
-      });
-    }
-  },
-  { passive: true }
-);
+    document.body.style.backgroundPositionX = layerPositions;
 
-document.addEventListener("keydown", (event) => {
-  const step = window.innerWidth;
+    avatarCanvas.style.left = progress + "px";
+    currentAnimationTag = "walk";
 
-  if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-    window.scrollBy({ left: -step, behavior: "smooth" });
-  } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-    window.scrollBy({ left: step, behavior: "smooth" });
-  }
+    pastProgress = progress;
 });
 
-window.addEventListener("resize", updateScene);
-updateScene();
+document.addEventListener("scrollend", (event) =>
+{
+    currentAnimationTag = "idle";
+});
+
+document.addEventListener("keydown", (event) =>
+{
+    if ((event.key === "ArrowLeft") || (event.key === "ArrowUp"))
+    {
+        currentAnimationTag = "walk";
+    }
+    if ((event.key === "ArrowRight") || (event.key === "ArrowDown"))
+    {
+        currentAnimationTag = "walk";
+    }
+});
+
+document.addEventListener("keyup", (event) =>
+{
+    if ((event.key === "ArrowLeft") || (event.key === "ArrowUp"))
+    {
+        currentAnimationTag = "idle";
+    }
+    if ((event.key === "ArrowRight") || (event.key === "ArrowDown"))
+    {
+        currentAnimationTag = "idle";
+    }
+});
+
+function loadImage(src)
+{
+    const img = new Image();
+    img.src = src;
+    return img;
+}
+
+function avatarAnimation(totalTimeMs)
+{
+    let totalTimeSec = totalTimeMs / 1000;
+    const currentAnimation = animations[currentAnimationTag];
+    const frame = Math.floor(totalTimeSec * currentAnimation.fps)
+          % currentAnimation.frames;
+    avatarCanvasContext.clearRect(0, 0, avatarCanvas.width, avatarCanvas.height);
+
+    if (avatarAnimationSheet.complete)
+    {
+        const destinationWidth  = avatarCanvas.width  * currentAnimation.scale;
+        const destinationHeight = avatarCanvas.height * currentAnimation.scale;
+        const destinationX      = (avatarCanvas.width - destinationWidth) / 2;
+        const destinationY      = avatarCanvas.height - destinationHeight;
+
+        avatarCanvasContext.drawImage(
+            avatarAnimationSheet,
+            frame * avatarCanvas.width,
+            currentAnimation.row * avatarCanvas.height,
+            avatarCanvas.width,
+            avatarCanvas.height,
+            destinationX,
+            destinationY,
+            destinationWidth,
+            destinationHeight);
+    }
+
+    requestAnimationFrame(avatarAnimation);
+}
+
+requestAnimationFrame(avatarAnimation);
